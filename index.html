@@ -18,6 +18,8 @@ button, label, summary{font-size: 18px}
 .format{opacity: 0.8; position: absolute; right: 1px; top: 3px}
 #source textarea, .output{font-family: monospace; white-space: pre-wrap; word-break: break-all}
 .input, .output{box-sizing: border-box; margin: 1px; padding: 1px; width: 100%}
+#selectcompiler{display: flex; width: 100%}
+#selectcompiler>select{flex: auto}
 #container label{white-space: nowrap}
 #fromlink{display: flex; width: 100%}
 #fromlink > input{flex: auto}
@@ -44,7 +46,10 @@ button, label, summary{font-size: 18px}
 <li class="tab"><input class="editlabel" hidden><label><input type=radio name="container"><a></a></label>
 <li class="tabpanel">
 <input class="input options">
-<select class="input compiler"><option value="gsnapshot"></select>
+<div id="selectcompiler">
+<select class="lang"><option value="c++"></select>
+<select class="compiler"><option value="gsnapshot"></select>
+</div>
 <details class="filters" open><summary>options</summary>
 <label><input type=checkbox name="binaryObject" data-enableif="supportsBinaryObject">binaryObject</label>
 <label><input type=checkbox name="binary" data-enableif="supportsBinary">binary</label>
@@ -99,10 +104,16 @@ function setuppanel(s, p = s.closest('.tabpanel'), c = stored('compilers').find(
 	p.previousSibling.querySelector('label a').text = c?.groupName ?? '';
 	[...p.querySelectorAll('[data-enableif]')].forEach(x => x.disabled = !c?.[x.dataset.enableif]);
 }
+function setupcompiler(s, p = s.closest('.tabpanel'), c = stored('compilers').filter(x => x.lang === s.value)) {
+	const grps = Object.groupBy(c.toSorted((x, y) => x.id.localeCompare(y.id)), x => x.groupName ?? '');
+	const opts = Object.keys(grps).map(k => [k, grps[k].map(x => create('option', {text: x.name, value: x.id}))]);
+	init(p.querySelector('.compiler'), opts.map(([label, o]) => init(create('optgroup', {label}), o)));
+}
 function loadstate({sessions: [s]}, startup, t = qS('#container')) {
 	if (!startup) qS('#source textarea').value = s.source;
 	init(t, [t.querySelector('.addtab'), ...[...s.compilers, ...s.executors.map(x => x.compiler)].flatMap(c => {
 		const panel = t.querySelector('.tabpanel').cloneNode(true);
+		setupcompiler(Object.assign(panel.querySelector('.lang'), {value: s.language}));
 		[panel.querySelector('.options').value, panel.querySelector('.compiler').value] = [c.options, c.id];
 		[...panel.querySelectorAll('input[type=checkbox]')].forEach(e => e.checked = c.filters[e.name]);
 		return [clonelabeledtab(t.querySelector('.tab')), panel];
@@ -112,14 +123,13 @@ function loadstate({sessions: [s]}, startup, t = qS('#container')) {
 }
 let shortlink = () => qS('#fromlink > input').value.match(/\/z\/([-\w]+)/)[1];
 Promise.all([getInfo(shortlink()), getCompilers()]).then(([info, compilers]) => {
-	compilers.sort((x, y) => x.id.localeCompare(y.id));
-	const options = compilers.map(x => create('option', {text: x.lang+' : '+x.name, value: x.id}));
-	const groups = compilers.reduce((a, x, i) => ((a[x.groupName ?? ''] ??= []).push(options[i]), a), {});
-	init(qS('.compiler'), Object.keys(groups).map(name => init(create('optgroup', {label: name}), groups[name])));
+	const langs = new Set(compilers.map(x => x.lang));
+	qSA('.lang').forEach(x => init(x, langs.keys().map(lang => create('option', {text: lang, value: lang}))));
 	loadstate(info, true);
 }).finally(() => qS('#output').dataset.loading--);
 document.addEventListener('click', e => e.target.closest('.toggle')?.classList.toggle('full'));
 document.addEventListener('click', e => e.target.matches('.format') && format(e.target.nextSibling));
+document.addEventListener('input', e => e.target.matches('.lang') && setupcompiler(e.target));
 document.addEventListener('input', e => e.target.matches('.compiler') && setuppanel(e.target));
 qS('#fromlink > button').addEventListener('click', () => getInfo(shortlink(), false).then(loadstate));
 qSA('.addtab').forEach(b => b.addEventListener('click', e => {
