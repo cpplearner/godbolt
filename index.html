@@ -154,7 +154,8 @@ qS('#container').addEventListener('click', async ({target: button}) => {
 		const files = filenames.map((filename, i) => ({filename, contents: qSA('#source textarea')[i+1].value}));
 		const compiler = p.querySelector('.compiler').value;
 		const userArguments = qS('#goptions').value+' '+p.querySelector('.options').value;
-		const compilerOptions = {produceAst: button.name === 'ast', executorRequest: files.length, skipPopArgs: true};
+		const compilerOptions = {produceAst: button.name === 'ast', executorRequest: !!files.length, skipPopArgs: true};
+		Object.assign(compilerOptions, {overrides: [{name: 'env', values: [{name: 'LANG', value: 'C.UTF-8'}]}]});
 		const filterElems = [...p.querySelectorAll('.filters input')];
 		const filters = Object.fromEntries(filterElems.map(e => [e.name, e.checked]));
 		const [args, stdin] = ['.exeargs', '.stdin'].map(x => p.querySelector(x).value);
